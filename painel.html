@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel e Dashboard de Chamados - Suporte TI</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
+        body { background-color: #f4f6f9; padding: 30px; }
+        .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 2px solid #007bff; padding-bottom: 10px; }
+        h2 { color: #333; }
+        .btn-atualizar { padding: 10px 15px; background-color: #28a745; color: white; border: none; border-radius: 4px; font-weight: bold; cursor: pointer; }
+        .btn-atualizar:hover { background-color: #218838; }
+        
+        /* Navegação por Abas */
+        .abas-nav { display: flex; gap: 10px; margin-bottom: 20px; border-bottom: 1px solid #ccc; padding-bottom: 10px; }
+        .aba-btn { padding: 10px 20px; background: #e9ecef; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; color: #555; }
+        .aba-btn.ativa { background: #007bff; color: white; }
+
+        .filtros-container { background: white; padding: 15px; border-radius: 8px; margin-bottom: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); display: flex; flex-wrap: wrap; gap: 15px; align-items: flex-end; }
+        .filtro-grupo { display: flex; flex-direction: column; gap: 5px; flex: 1; min-width: 150px; }
+        .filtro-grupo.busca-geral { flex: 2; min-width: 250px; }
+        .filtro-grupo label { font-size: 13px; font-weight: bold; color: #555; }
+        .filtro-grupo select, .filtro-grupo input { padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 14px; width: 100%; }
+        .filtro-grupo input#buscaGeral { border: 1px solid #007bff; background-color: #f8f9ff; }
+        .btn-limpar { padding: 8px 12px; background-color: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 14px; height: 38px; font-weight: bold; }
+        .btn-limpar:hover { background-color: #5a6268; }
+
+        /* Estilos do Dashboard */
+        .dashboard-secao { display: none; }
+        .dashboard-secao.ativa { display: block; }
+        .cards-resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 15px; margin-bottom: 25px; }
+        .card-mini { background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); text-align: center; border-top: 4px solid #6c757d; }
+        .card-mini h4 { font-size: 14px; color: #666; margin-bottom: 5px; }
+        .card-mini p { font-size: 24px; font-weight: bold; color: #333; }
+        .card-mini.total { border-top-color: #007bff; }
+        .card-mini.novos { border-top-color: #dc3545; }
+        .card-mini.andamento { border-top-color: #ffc107; }
+        .card-mini.concluidos { border-top-color: #28a745; }
+        
+        .graficos-container { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
+        .grafico-box { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); min-height: 320px; display: flex; flex-direction: column; align-items: center; }
+        .grafico-box h3 { font-size: 16px; color: #444; margin-bottom: 15px; text-align: center; width: 100%; }
+        .canvas-wrapper { position: relative; width: 100%; max-width: 400px; height: 260px; }
+
+        /* Estilos da Lista de Chamados */
+        .lista-secao { display: none; }
+        .lista-secao.ativa { display: block; }
+        .grid { display: grid; grid-template-columns: 1fr; gap: 20px; }
+        .card { background: white; border-radius: 8px; padding: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.05); border-left: 5px solid #ccc; position: relative; }
+        
+        .card.status-Novo { border-left-color: #dc3545; }
+        .card.status-Em-Andamento { border-left-color: #ffc107; }
+        .card.status-Aguardando-Peça { border-left-color: #17a2b8; }
+        .card.status-Concluído { border-left-color: #28a745; }
+        
+        .card-header { display: flex; justify-content: space-between; margin-bottom: 10px; font-size: 14px; color: #666; }
+        .id-chamado { font-weight: bold; color: #007bff; font-size: 16px; }
+        .prioridade { padding: 2px 8px; border-radius: 12px; font-size: 12px; font-weight: bold; }
+        .prio-Alta { background: #f8d7da; color: #721c24; }
+        .prio-Média { background: #fff3cd; color: #856404; }
+        .prio-Baixa { background: #d1ecf1; color: #0c5460; }
+        
+        .card-body h3 { margin-bottom: 8px; color: #333; font-size: 18px; }
+        .info-linha { margin-bottom: 6px; font-size: 14px; color: #444; }
+        .info-linha strong { color: #222; }
+        .descricao-box { background: #f8f9fa; padding: 10px; border-radius: 4px; margin: 10px 0; font-size: 14px; border-left: 3px solid #007bff; }
+        
+        .card-actions { margin-top: 15px; display: flex; gap: 10px; background: #f1f3f5; padding: 10px; border-radius: 4px; align-items: center; flex-wrap: wrap; }
+        .card-actions label { font-size: 13px; font-weight: bold; color: #555; }
+        .card-actions select, .card-actions input[type="text"] { padding: 6px; border: 1px solid #ccc; border-radius: 4px; font-size: 13px; width: auto; }
+        .btn-salvar { padding: 6px 12px; background-color: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .btn-salvar:hover { background-color: #0056b3; }
+        
+        #loading { text-align: center; font-size: 18px; color: #666; margin-top: 5px; }
+        .sem-chamados { text-align: center; color: #888; padding: 20px; background: white; border-radius: 8px; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h2>Painel Técnico - Gestão de Chamados</h2>
+    <button class="btn-atualizar" onclick="carregarChamados()">🔄 Atualizar Lista</button>
+</div>
+
+<audio id="somAlerta" src="https://assets.mixkit.co/active_storage/sfx/2869/2869-600.wav" preload="auto"></audio>
+
+<div class="abas-nav">
+    <button id="btnAbaLista" class="aba-btn ativa" onclick="mudarAba('lista')">📋 Lista de Chamados</button>
+    <button id="btnAbaDash" class="aba-btn" onclick="mudarAba('dash')">📊 Dashboard de Indicadores</button>
+</div>
+
+<div class="filtros-container">
+    <div class="filtro-grupo busca-geral">
+        <label for="buscaGeral">🔍 Busca Geral (ID, Nome, Descrição, etc.)</label>
+        <input type="text" id="buscaGeral" placeholder="Digite algo para pesquisar em tudo..." oninput="filtrarChamados()">
+    </div>
+    <div class="filtro-grupo">
+        <label for="filtroStatus">Status</label>
+        <select id="filtroStatus" onchange="filtrarChamados()">
+            <option value="">Todos</option>
+            <option value="Novo">Novo</option>
+            <option value="Em Andamento">Em Andamento</option>
+            <option value="Aguardando Peça">Aguardando Peça</option>
+            <option value="Concluído">Concluído</option>
+        </select>
+    </div>
+    <div class="filtro-grupo">
+        <label for="filtroTecnico">Técnico Responsável</label>
+        <input type="text" id="filtroTecnico" placeholder="Digitar nome..." oninput="filtrarChamados()">
+    </div>
+    <div class="filtro-grupo">
+        <label for="filtroEquipamento">Equipamento</label>
+        <select id="filtroEquipamento" onchange="filtrarChamados()">
+            <option value="">Todos</option>
+            <option value="Computador/Notebook">Computador / Notebook</option>
+            <option value="Impressora">Impressora</option>
+            <option value="Internet/Rede">Internet / Rede de Dados</option>
+            <option value="Sistema/Software">Sistema / ERP / E-mail</option>
+            <option value="Outros">Outros</option>
+        </select>
+    </div>
+    <div class="filtro-grupo">
+        <label for="filtroData">Mês de Abertura</label>
+        <input type="month" id="filtroData" onchange="filtrarChamados()">
+    </div>
+    <button class="btn-limpar" onclick="limparFiltros()">Limpar Filtros</button>
+</div>
+
+<div id="loading">Carregando chamados...</div>
+
+<div id="secaoLista" class="lista-secao ativa">
+    <div class="grid" id="containerChamados"></div>
+</div>
+
+<div id="secaoDash" class="dashboard-secao">
+    <div class="cards-resumo">
+        <div class="card-mini total">
+            <h4>Filtrados</h4>
+            <p id="dashTotal">0</p>
+        </div>
+        <div class="card-mini novos">
+            <h4>Novos</h4>
+            <p id="dashNovos">0</p>
+        </div>
+        <div class="card-mini andamento">
+            <h4>Em Andamento</h4>
+            <p id="dashAndamento">0</p>
+        </div>
+        <div class="card-mini concluidos">
+            <h4>Concluídos</h4>
+            <p id="dashConcluidos">0</p>
+        </div>
+    </div>
+
+    <div class="graficos-container">
+        <div class="grafico-box">
+            <h3>Distribuição por Status (Pizza)</h3>
+            <div class="canvas-wrapper">
+                <canvas id="chartStatus"></canvas>
+            </div>
+        </div>
+        <div class="grafico-box">
+            <h3>Volume por Tipo de Equipamento (Barras)</h3>
+            <div class="canvas-wrapper">
+                <canvas id="chartEquipamento"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const URL_API = 'https://script.google.com/macros/s/AKfycbzRFhYXVUNZgK9aHXrG6o9Stb1o8IfXlCk5pXQn2QRpygo46bGVism_uBKA0nJohIU5Cg/exec';
+    let todosOsChamados = []; 
+    let primeiraCarga = true;
+    
+    // Instâncias globais dos gráficos para permitir destruição/recriação limpa
+    let graficoStatusInstancia = null;
+    let graficoEquipInstancia = null;
+
+    window.onload = function() {
+        carregarChamados();
+        setInterval(carregarChamados, 120000);
+    };
+
+    function mudarAba(aba) {
+        document.getElementById('btnAbaLista').classList.toggle('ativa', aba === 'lista');
+        document.getElementById('btnAbaDash').classList.toggle('ativa', aba === 'dash');
+        document.getElementById('secaoLista').classList.toggle('ativa', aba === 'lista');
+        document.getElementById('secaoDash').classList.toggle('ativa', aba === 'dash');
+    }
+
+    function carregarChamados() {
+        const container = document.getElementById('containerChamados');
+        const loading = document.getElementById('loading');
+        
+        if (todosOsChamados.length === 0) {
+            container.innerHTML = "";
+            loading.style.display = "block";
+        }
+
+        fetch(URL_API)
+        .then(response => response.json())
+        .then(data => {
+            loading.style.display = "none";
+            
+            if (!primeiraCarga && data.length > todosOsChamados.length) {
+                dispararAlerta();
+            }
+            
+            todosOsChamados = data; 
+            primeiraCarga = false;
+            filtrarChamados(); 
+        })
+        .catch(err => {
+            loading.innerText = "Erro ao carregar chamados.";
+            console.error(err);
+        });
+    }
+
+    function dispararAlerta() {
+        const som = document.getElementById('somAlerta');
+        if (som) {
+            som.play().catch(e => console.log("Áudio pendente de clique do usuário."));
+        }
+        alert("⚠️ ATENÇÃO: Um novo chamado de suporte acabou de ser aberto!");
+    }
+
+    function obterDataExibicao(dataBruta) {
+        if (dataBruta && dataBruta.includes('T')) {
+            try {
+                let dataObjeto = new Date(dataBruta);
+                return dataObjeto.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+            } catch (e) {
+                console.error("Erro ao formatar data:", e);
+            }
+        }
+        return dataBruta;
+    }
+
+    function renderizarCards(chamados) {
+        const container = document.getElementById('containerChamados');
+        container.innerHTML = "";
+
+        if(chamados.length === 0) {
+            container.innerHTML = "<div class='sem-chamados'>Nenhum chamado encontrado com os filtros aplicados.</div>";
+            return;
+        }
+
+        chamados.forEach(chamado => {
+            const dataFormatada = obterDataExibicao(chamado.data);
+            const statusClasse = chamado.status.replace(/\s+/g, '-');
+            const card = document.createElement('div');
+            card.className = `card status-${statusClasse}`;
+            
+            card.innerHTML = `
+                <div class="card-header">
+                    <span class="id-chamado">#${chamado.id}</span>
+                    <span>📅 ${dataFormatada}</span>
+                    <span class="prioridade prio-${chamado.prioridade}">Prio: ${chamado.prioridade}</span>
+                </div>
+                <div class="card-body">
+                    <h3>${chamado.equipamento}</h3>
+                    <div class="info-linha"><strong>Solicitante:</strong> ${chamado.nome} (${chamado.email})</div>
+                    <div class="info-linha"><strong>Setor:</strong> ${chamado.setor}</div>
+                    <div class="descricao-box"><strong>Descrição:</strong><br>${chamado.descricao}</div>
+                </div>
+                <div class="card-actions">
+                    <label>Status:</label>
+                    <select id="status-${chamado.id}">
+                        <option value="Novo" ${chamado.status === 'Novo' ? 'selected' : ''}>Novo</option>
+                        <option value="Em Andamento" ${chamado.status === 'Em Andamento' ? 'selected' : ''}>Em Andamento</option>
+                        <option value="Aguardando Peça" ${chamado.status === 'Aguardando Peça' ? 'selected' : ''}>Aguardando Peça</option>
+                        <option value="Concluído" ${chamado.status === 'Concluído' ? 'selected' : ''}>Concluído</option>
+                    </select>
+
+                    <label>Técnico:</label>
+                    <input type="text" id="tecnico-${chamado.id}" value="${chamado.tecnico || ''}" placeholder="Nome do técnico">
+
+                    <button class="btn-salvar" onclick="salvarAlteracao(${chamado.id})">Salvar</button>
+                </div>
+            `;
+            container.appendChild(card);
+        });
+    }
+
+    // ATUALIZAÇÃO DO DASHBOARD BASEADO NOS FILTROS ATIVOS
+    function atualizarDashboard(chamados) {
+        // 1. Atualiza Mini Cards Numéricos
+        document.getElementById('dashTotal').innerText = chamados.length;
+        document.getElementById('dashNovos').innerText = chamados.filter(c => c.status === 'Novo').length;
+        document.getElementById('dashAndamento').innerText = chamados.filter(c => c.status === 'Em Andamento').length;
+        document.getElementById('dashConcluidos').innerText = chamados.filter(c => c.status === 'Concluído').length;
+
+        // 2. Processa Dados de Status para Gráfico de Pizza
+        const contagemStatus = { 'Novo': 0, 'Em Andamento': 0, 'Aguardando Peça': 0, 'Concluído': 0 };
+        // Processa Dados de Equipamento para Gráfico de Barras
+        const contagemEquip = {};
+
+        chamados.forEach(c => {
+            if (contagemStatus[c.status] !== undefined) contagemStatus[c.status]++;
+            
+            const equip = c.equipamento || "Outros";
+            contagemEquip[equip] = (contagemEquip[equip] || 0) + 1;
+        });
+
+        // 3. Renderizar ou Atualizar Gráfico de Pizza (Status)
+        if (graficoStatusInstancia) { graficoStatusInstancia.destroy(); }
+        const ctxStatus = document.getElementById('chartStatus').getContext('2d');
+        graficoStatusInstancia = new Chart(ctxStatus, {
+            type: 'pie',
+            data: {
+                labels: Object.keys(contagemStatus),
+                datasets: [{
+                    data: Object.values(contagemStatus),
+                    backgroundColor: ['#dc3545', '#ffc107', '#17a2b8', '#28a745']
+                }]
+            },
+            options: { responsive: true, maintainAspectRatio: false }
+        });
+
+        // 4. Renderizar ou Atualizar Gráfico de Barras (Equipamento)
+        if (graficoEquipInstancia) { graficoEquipInstancia.destroy(); }
+        const ctxEquip = document.getElementById('chartEquipamento').getContext('2d');
+        graficoEquipInstancia = new Chart(ctxEquip, {
+            type: 'bar',
+            data: {
+                labels: Object.keys(contagemEquip),
+                datasets: [{
+                    label: 'Quantidade',
+                    data: Object.values(contagemEquip),
+                    backgroundColor: '#007bff'
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+            }
+        });
+    }
+
+    function filtrarChamados() {
+        const fBuscaGeral = document.getElementById('buscaGeral').value.toLowerCase().trim();
+        const fStatus = document.getElementById('filtroStatus').value.toLowerCase();
+        const fTecnico = document.getElementById('filtroTecnico').value.toLowerCase();
+        const fEquipamento = document.getElementById('filtroEquipamento').value.toLowerCase();
+        const fData = document.getElementById('filtroData').value; 
+
+        const chamadosFiltrados = todosOsChamados.filter(chamado => {
+            let bateBuscaGeral = true;
+            if (fBuscaGeral !== "") {
+                const idString = String(chamado.id);
+                const nomeString = (chamado.nome || "").toLowerCase();
+                const emailString = (chamado.email || "").toLowerCase();
+                const setorString = (chamado.setor || "").toLowerCase();
+                const equipString = (chamado.equipamento || "").toLowerCase();
+                const descString = (chamado.descricao || "").toLowerCase();
+                const piraString = (chamado.prioridade || "").toLowerCase();
+                const statusString = (chamado.status || "").toLowerCase();
+                const tecString = (chamado.tecnico || "").toLowerCase();
+
+                bateBuscaGeral = idString.includes(fBuscaGeral) || 
+                                 nomeString.includes(fBuscaGeral) || 
+                                 emailString.includes(fBuscaGeral) || 
+                                 setorString.includes(fBuscaGeral) || 
+                                 equipString.includes(fBuscaGeral) || 
+                                 descString.includes(fBuscaGeral) ||
+                                 piraString.includes(fBuscaGeral) ||
+                                 statusString.includes(fBuscaGeral) ||
+                                 tecString.includes(fBuscaGeral);
+            }
+
+            const bateStatus = fStatus === "" || chamado.status.toLowerCase() === fStatus;
+            const tecnicoNome = (chamado.tecnico || "").toLowerCase();
+            const bateTecnico = fTecnico === "" || tecnicoNome.includes(fTecnico);
+            const bateEquipamento = fEquipamento === "" || chamado.equipamento.toLowerCase() === fEquipamento;
+            
+            let bateData = true;
+            if (fData !== "") {
+                const [anoFiltro, mesFiltro] = fData.split("-"); 
+                
+                if (chamado.data && chamado.data.includes('T')) {
+                    const partesIso = chamado.data.split("-");
+                    bateData = (partesIso[0] === anoFiltro && partesIso[1] === mesFiltro);
+                } else if (chamado.data) {
+                    const partesDataPlanilha = chamado.data.split(",")[0].split("/"); 
+                    if (partesDataPlanilha.length === 3) {
+                        bateData = (partesDataPlanilha[2].trim() === anoFiltro && partesDataPlanilha[1].trim().padStart(2, '0') === mesFiltro);
+                    } else { bateData = false; }
+                } else { bateData = false; }
+            }
+
+            return bateBuscaGeral && bateStatus && bateTecnico && bateEquipamento && bateData;
+        });
+
+        // Alimenta os dois componentes com o resultado filtrado
+        renderizarCards(chamadosFiltrados);
+        atualizarDashboard(chamadosFiltrados);
+    }
+
+    function limparFiltros() {
+        document.getElementById('buscaGeral').value = "";
+        document.getElementById('filtroStatus').value = "";
+        document.getElementById('filtroTecnico').value = "";
+        document.getElementById('filtroEquipamento').value = "";
+        document.getElementById('filtroData').value = "";
+        filtrarChamados();
+    }
+
+    function salvarAlteracao(id) {
+        const statusVal = document.getElementById(`status-${id}`).value;
+        const tecnicoVal = document.getElementById(`tecnico-${id}`).value;
+        
+        const dadosAlterados = {
+            action: "update",
+            id: id,
+            status: statusVal,
+            tecnico: tecnicoVal
+        };
+
+        fetch(URL_API, {
+            method: 'POST',
+            body: JSON.stringify(dadosAlterados)
+        })
+        .then(response => response.json())
+        .then(res => {
+            if(res.result === "success") {
+                alert(`Chamado #${id} atualizado com sucesso!`);
+                carregarChamados(); 
+            } else { alert("Erro ao salvar: " + res.error); }
+        })
+        .catch(err => {
+            alert("Alteração enviada! Atualizando painel...");
+            carregarChamados();
+        });
+    }
+</script>
+</body>
+</html>
